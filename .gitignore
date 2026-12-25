@@ -1,0 +1,7 @@
+.venv/
+preview/
+__pycache__/
+*.pyc
+.claude/
+mock_drive/
+.DS_Store

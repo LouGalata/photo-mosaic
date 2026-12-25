@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Christmas Mosaic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0f1a; color: #e8ecf5; font: 14px/1.4 -apple-system, system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; cursor: grab; touch-action: none; }
+  #view.drag { cursor: grabbing; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  canvas, #original { display: block; }
+  #original { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #original.on { opacity: 1; }
+  .pop { position: absolute; pointer-events: none; opacity: 0; animation: pop 2.2s ease-out forwards; outline: 3px solid #ffd54a; }
+  @keyframes pop { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 1; outline-color: transparent; } }
+  #panel { position: fixed; top: 14px; left: 14px; width: 270px; padding: 14px; border-radius: 12px; background: rgba(15,20,35,.82); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.08); }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: #8b95ad; font-size: 12px; margin-bottom: 10px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  button { width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: #1d2a4a; color: inherit; font: inherit; cursor: pointer; }
+  button:hover { background: #26386a; }
+  button.primary { background: #c62a3a; border-color: transparent; }
+  button.primary:hover { background: #e0364a; }
+  #log { margin-top: 10px; font-size: 12px; color: #9fb0d0; max-height: 120px; overflow: hidden; }
+  #log div { padding: 1px 0; }
+  #live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
+  #live.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  #hint { position: fixed; bottom: 12px; right: 14px; color: #7d89a6; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <img id="original" alt="">
+  </div>
+</div>
+
+<div id="panel">
+  <h1>🎄 Live Christmas Mosaic</h1>
+  <div class="sub"><span id="live"></span><span id="src">connecting…</span></div>
+  <div class="stat"><span>Photos in library</span><b id="s-photos">–</b></div>
+  <div class="stat"><span>Mosaic cells</span><b id="s-cells">–</b></div>
+  <div class="stat"><span>Photos used</span><b id="s-used">–</b></div>
+  <div class="stat"><span>Most reused</span><b id="s-max">–</b></div>
+  <button class="primary" id="sim">+ Simulate upload to Drive</button>
+  <button id="orig">Hold to compare with original</button>
+  <button id="fit">Fit to screen</button>
+  <div id="log"></div>
+</div>
+<div id="hint">scroll to zoom · drag to pan</div>
+
+<script>
+const view = document.getElementById('view'), stage = document.getElementById('stage');
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, P = 40, scale = 1, tx = 0, ty = 0;
+
+function apply() { stage.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
+function fit() {
+  scale = Math.min(innerWidth / W, innerHeight / H) * 0.96;
+  tx = (innerWidth - W * scale) / 2; ty = (innerHeight - H * scale) / 2; apply();
+}
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0015), ns = Math.min(Math.max(scale * k, 0.05), 8);
+  tx = e.clientX - (e.clientX - tx) * ns / scale; ty = e.clientY - (e.clientY - ty) * ns / scale; scale = ns; apply();
+}, { passive: false });
+let drag = null;
+view.addEventListener('pointerdown', e => { drag = { x: e.clientX - tx, y: e.clientY - ty }; view.classList.add('drag'); view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; apply(); } });
+view.addEventListener('pointerup', () => { drag = null; view.classList.remove('drag'); });
+addEventListener('resize', fit);
+document.getElementById('fit').onclick = fit;
+
+function setStats(s) {
+  document.getElementById('s-photos').textContent = s.photos;
+  document.getElementById('s-cells').textContent = s.cells;
+  document.getElementById('s-used').textContent = s.photos_used;
+  document.getElementById('s-max').textContent = '×' + s.max_reuse;
+}
+function log(t) {
+  const el = document.getElementById('log'), d = document.createElement('div');
+  d.textContent = t; el.prepend(d); while (el.children.length > 7) el.lastChild.remove();
+}
+
+function patch(c) {
+  const img = new Image();
+  img.onload = () => {
+    const pop = document.createElement('canvas');
+    pop.width = pop.height = P; pop.className = 'pop';
+    pop.style.cssText = `left:${c.x * P}px;top:${c.y * P}px;width:${P}px;height:${P}px`;
+    pop.getContext('2d').drawImage(img, 0, 0);
+    stage.appendChild(pop);
+    ctx.drawImage(img, c.x * P, c.y * P);
+    setTimeout(() => pop.remove(), 2300);
+  };
+  img.src = 'data:image/jpeg;base64,' + c.img;
+}
+
+async function init() {
+  const st = await (await fetch('/state')).json();
+  W = st.width; H = st.height; P = st.tile_px;
+  cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  document.getElementById('src').textContent = 'source: ' + st.source;
+  setStats(st.stats);
+  st.recent.slice().reverse().forEach(n => log('＋ ' + n));
+  const img = new Image();
+  img.onload = () => { ctx.drawImage(img, 0, 0); fit(); };
+  img.src = '/mosaic.jpg?' + Date.now();
+  document.getElementById('original').src = '/original.jpg';
+  connect();
+}
+
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  const live = document.getElementById('live');
+  ws.onopen = () => { live.classList.add('on'); setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onclose = () => { live.classList.remove('on'); setTimeout(connect, 1500); };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'photo') {
+      setStats(m.stats);
+      log(`＋ ${m.name} → ${m.cells.length} cells`);
+      m.cells.forEach(patch);
+    }
+  };
+}
+
+document.getElementById('sim').onclick = () => fetch('/simulate-upload', { method: 'POST' });
+const orig = document.getElementById('original'), ob = document.getElementById('orig');
+['pointerdown'].forEach(e => ob.addEventListener(e, () => orig.classList.add('on')));
+['pointerup', 'pointerleave'].forEach(e => ob.addEventListener(e, () => orig.classList.remove('on')));
+init();
+</script>
+</body>
+</html>

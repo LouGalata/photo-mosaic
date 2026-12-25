@@ -1,0 +1,149 @@
+import { MosaicEngine } from './engine.js';
+import { MockDrive, GoogleDrive } from './drive.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const engine = new MosaicEngine({ cols: 80, tilePx: 32 });
+let source = null, seen = new Set(), busy = false, scale = 1, tx = 0, ty = 0;
+
+// ---------------------------------------------------------------- pan / zoom
+const apply = () => { stage.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; };
+function fit() {
+  scale = Math.min(innerWidth / engine.width, innerHeight / engine.height) * 0.96;
+  tx = (innerWidth - engine.width * scale) / 2; ty = (innerHeight - engine.height * scale) / 2; apply();
+}
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const ns = Math.min(Math.max(scale * Math.exp(-e.deltaY * 0.0015), 0.05), 8);
+  tx = e.clientX - ((e.clientX - tx) * ns) / scale; ty = e.clientY - ((e.clientY - ty) * ns) / scale; scale = ns; apply();
+}, { passive: false });
+let drag = null;
+view.addEventListener('pointerdown', e => { drag = { x: e.clientX - tx, y: e.clientY - ty }; view.classList.add('drag'); view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; apply(); } });
+view.addEventListener('pointerup', () => { drag = null; view.classList.remove('drag'); });
+addEventListener('resize', fit);
+
+// ---------------------------------------------------------------- ui helpers
+function setStats() {
+  const s = engine.stats();
+  $('s-photos').textContent = s.photos; $('s-cells').textContent = s.cells;
+  $('s-used').textContent = s.used; $('s-max').textContent = '×' + s.maxReuse;
+}
+function log(t) {
+  const el = $('log'), d = document.createElement('div');
+  d.textContent = t; el.prepend(d); while (el.children.length > 7) el.lastChild.remove();
+}
+function status(t, on) { $('src').textContent = t; $('live').classList.toggle('on', !!on); }
+function progress(t) { const o = $('loading'); o.style.display = t ? 'flex' : 'none'; $('loading-text').textContent = t || ''; }
+const tick = () => new Promise(r => setTimeout(r));
+
+function resizeCanvas() {
+  cv.width = engine.width; cv.height = engine.height;
+  stage.style.width = engine.width + 'px'; stage.style.height = engine.height + 'px';
+  $('original').width = engine.width; $('original').height = engine.height;
+}
+
+function pop(x, y) {
+  const c = engine.cellCanvas(x, y), p = engine.tilePx;
+  c.className = 'pop'; c.style.cssText = `left:${x * p}px;top:${y * p}px;width:${p}px;height:${p}px`;
+  stage.appendChild(c); setTimeout(() => c.remove(), 2300);
+}
+
+// ---------------------------------------------------------------- loading photos
+async function loadItems(items, label) {
+  // load in small parallel batches so the page stays responsive
+  const out = [];
+  for (let i = 0; i < items.length; i += 12) {
+    const batch = items.slice(i, i + 12);
+    const res = await Promise.all(batch.map(it => it.load().then(img => ({ it, img }), e => { console.warn('skip', it.name, e); return null; })));
+    out.push(...res.filter(Boolean));
+    progress(`${label} ${Math.min(i + 12, items.length)} / ${items.length}`);
+    await tick();
+  }
+  return out;
+}
+
+async function initialBuild() {
+  progress('Reading photos…');
+  const items = await source.list();
+  const loaded = await loadItems(items, 'Preparing photos');
+  engine.reset(); seen = new Set();
+  for (const { it, img } of loaded) { engine.addTile(it.name, img); seen.add(it.id); }
+  progress('Building mosaic…'); await tick();
+  engine.setTarget(engine.targetImg); resizeCanvas();   // setTarget keeps the library, resets the grid
+  engine.tiles.length && engine.build();
+  engine.renderAll(ctx);
+  setStats(); progress(null); fit();
+}
+
+async function poll() {
+  if (busy || !source || !engine.built) return;
+  busy = true;
+  try {
+    const fresh = (await source.list()).filter(it => !seen.has(it.id));
+    for (const it of fresh) {
+      seen.add(it.id);
+      let img; try { img = await it.load(); } catch (e) { console.warn('skip', it.name, e); continue; }
+      const { cells } = engine.addPhoto(it.name, img);
+      cells.forEach(({ x, y }) => { engine.drawCell(ctx, x, y); pop(x, y); });
+      setStats(); log(`＋ ${it.name} → ${cells.length} cells`);
+    }
+  } catch (e) { status('⚠ ' + e.message, false); }
+  busy = false;
+}
+setInterval(poll, 2500);
+
+// ---------------------------------------------------------------- controls
+$('fit').onclick = fit;
+$('sim').onclick = () => { if (source instanceof MockDrive) { source.simulateUpload(); poll(); } else log('Simulating uploads only works with the mock Drive'); };
+
+$('photos').onchange = e => {
+  if (!(source instanceof MockDrive)) return log('Switch back to the mock Drive to add local photos');
+  source.addFiles(e.target.files); poll(); e.target.value = '';
+};
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  if (source instanceof MockDrive) { source.addFiles(e.dataTransfer.files); poll(); }
+});
+
+$('target').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  progress('Rebuilding for your picture…'); await tick();
+  engine.targetImg = await createImageBitmap(f);
+  engine.setTarget(engine.targetImg); resizeCanvas();
+  engine.tiles.length && engine.build();
+  engine.renderAll(ctx); $('original').getContext('2d').drawImage(engine.targetImg, 0, 0, engine.width, engine.height);
+  setStats(); progress(null); fit(); e.target.value = '';
+};
+
+$('save').onclick = () => cv.toBlob(b => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'christmas-mosaic.png'; a.click();
+});
+
+const orig = $('original'), ob = $('orig');
+ob.addEventListener('pointerdown', () => orig.classList.add('on'));
+['pointerup', 'pointerleave'].forEach(n => ob.addEventListener(n, () => orig.classList.remove('on')));
+
+$('gid').value = localStorage.getItem('mosaic.clientId') || '';
+$('gconnect').onclick = async () => {
+  const id = $('gid').value.trim(); if (!id) return log('Paste your Google OAuth client ID first');
+  localStorage.setItem('mosaic.clientId', id);
+  try {
+    status('Connecting to Google…', false);
+    const g = new GoogleDrive(id, $('gfolder').value.trim() || 'mosaic');
+    await g.connect(); source = g; await initialBuild();
+    status('source: ' + g.label, true); log('Connected to ' + g.label);
+  } catch (e) { status('⚠ ' + e.message, false); progress(null); }
+};
+
+// ---------------------------------------------------------------- start
+(async function start() {
+  progress('Loading the Christmas picture…');
+  const img = new Image(); img.src = 'target/christmas.png'; await img.decode();
+  engine.targetImg = img; engine.setTarget(img); resizeCanvas();
+  $('original').getContext('2d').drawImage(img, 0, 0, engine.width, engine.height);
+  source = new MockDrive(1000);
+  await initialBuild();
+  status('source: ' + source.label, true);
+})();

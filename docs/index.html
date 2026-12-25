@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Christmas Mosaic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0f1a; color: #e8ecf5; font: 14px/1.4 -apple-system, system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; cursor: grab; touch-action: none; }
+  #view.drag { cursor: grabbing; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  canvas { display: block; }
+  #original { position: absolute; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #original.on { opacity: 1; }
+  .pop { position: absolute; pointer-events: none; opacity: 0; animation: pop 2.2s ease-out forwards; outline: 3px solid #ffd54a; }
+  @keyframes pop { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 1; outline-color: transparent; } }
+  #panel { position: fixed; top: 14px; left: 14px; width: 280px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px; border-radius: 12px; background: rgba(15,20,35,.85); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.08); }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: #8b95ad; font-size: 12px; margin-bottom: 10px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  button, label.btn { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: #1d2a4a; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+  button:hover, label.btn:hover { background: #26386a; }
+  button.primary { background: #c62a3a; border-color: transparent; }
+  button.primary:hover { background: #e0364a; }
+  input[type=file] { display: none; }
+  input[type=text] { width: 100%; margin-top: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: #0e1424; color: inherit; font: inherit; }
+  details { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+  summary { cursor: pointer; color: #9fb0d0; }
+  details p { font-size: 12px; color: #8b95ad; margin: 6px 0 0; }
+  #log { margin-top: 10px; font-size: 12px; color: #9fb0d0; max-height: 120px; overflow: hidden; }
+  #live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
+  #live.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  #hint { position: fixed; bottom: 12px; right: 14px; color: #7d89a6; font-size: 12px; }
+  #loading { position: fixed; inset: 0; background: rgba(8,11,20,.85); display: flex; align-items: center; justify-content: center; font-size: 18px; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <canvas id="original"></canvas>
+  </div>
+</div>
+
+<div id="panel">
+  <h1>🎄 Live Christmas Mosaic</h1>
+  <div class="sub"><span id="live"></span><span id="src">starting…</span></div>
+  <div class="stat"><span>Photos in library</span><b id="s-photos">–</b></div>
+  <div class="stat"><span>Mosaic cells</span><b id="s-cells">–</b></div>
+  <div class="stat"><span>Photos used</span><b id="s-used">–</b></div>
+  <div class="stat"><span>Most reused</span><b id="s-max">–</b></div>
+  <button class="primary" id="sim">+ Simulate upload</button>
+  <label class="btn">Add your own photos<input type="file" id="photos" accept="image/*" multiple></label>
+  <label class="btn">Use my own target picture<input type="file" id="target" accept="image/*"></label>
+  <button id="orig">Hold to compare with original</button>
+  <button id="fit">Fit to screen</button>
+  <button id="save">Save mosaic as PNG</button>
+  <details>
+    <summary>Connect Google Drive</summary>
+    <p>Paste a Google OAuth client ID (see README). The page reads the folder below, read-only, and picks up new photos while it is open.</p>
+    <input type="text" id="gid" placeholder="xxxx.apps.googleusercontent.com">
+    <input type="text" id="gfolder" value="mosaic">
+    <button id="gconnect">Connect</button>
+  </details>
+  <div id="log"></div>
+</div>
+<div id="hint">scroll to zoom · drag to pan · drop photos anywhere</div>
+<div id="loading"><span id="loading-text">Loading…</span></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

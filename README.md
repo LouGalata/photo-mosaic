@@ -19,3 +19,14 @@ Press "Simulate upload" in the viewer, or copy any image into `mock_drive/mosaic
 - `scripts/`          mock data generator, offline engine test
 
 Swap the target with `MOSAIC_TARGET=/path/to/image.png`.
+
+## Browser-only version (GitHub Pages)
+`docs/` is a static site: the same engine in JavaScript, no server needed.
+- Try locally: `python3 -m http.server 8001 --directory docs` then open http://127.0.0.1:8001
+- Publish: repo Settings -> Pages -> Source "Deploy from a branch" -> `main` / `/docs`.
+  URL will be https://lougalata.github.io/photo-mosaic/
+- Mock Drive: 1000 generated photos; "Simulate upload", drag-and-drop or "Add your own photos" add more live.
+- Real Google Drive: in Google Cloud Console create a project, enable the Google Drive API, create an
+  OAuth client ID of type "Web application" with `https://lougalata.github.io` (and `http://127.0.0.1:8001`
+  for testing) as Authorized JavaScript origins. Paste the client ID in the "Connect Google Drive" panel.
+  Read-only scope; the page picks up new photos in the `mosaic` folder every few seconds while it is open.

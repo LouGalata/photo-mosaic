@@ -28,6 +28,7 @@
   input[type=file] { display: none; }
   label.ctl { display: block; margin-top: 10px; font-size: 12px; color: #9fb0d0; }
   label.ctl b { float: right; color: #e8ecf5; }
+  label.ctl select { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: #0e1424; color: inherit; font: inherit; }
   label.ctl input { width: 100%; margin: 4px 0 0; accent-color: #c62a3a; }
   input[type=text] { width: 100%; margin-top: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: #0e1424; color: inherit; font: inherit; }
   details { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
@@ -58,6 +59,7 @@
   <button class="primary" id="sim">+ Simulate upload</button>
   <label class="btn">Add your own photos<input type="file" id="photos" accept="image/*" multiple></label>
   <label class="btn">Use my own target picture<input type="file" id="target" accept="image/*"></label>
+  <label class="ctl">Detail per photo <select id="res"><option value="96">96 px</option><option value="128">128 px (default)</option><option value="160">160 px</option><option value="192">192 px (needs a strong computer)</option></select></label>
   <label class="ctl">Tiles across <b id="v-cols">60</b><input type="range" id="cols" min="30" max="70" value="60"></label>
   <label class="ctl">Photo visibility <b><span id="v-vis">70</span>%</b><input type="range" id="vis" min="0" max="100" value="70"></label>
   <button id="orig">Hold to compare with original</button>

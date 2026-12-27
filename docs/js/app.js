@@ -3,7 +3,9 @@ import { MockDrive, GoogleDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
-const engine = new MosaicEngine({ cols: 60, tilePx: 96, tint: 0.2, detail: 0.06 });
+const TILE = [96, 128, 160, 192].includes(+localStorage.getItem('mosaic.tile')) ? +localStorage.getItem('mosaic.tile') : 128;
+const MAX_COLS = Math.min(70, Math.floor(12000 / TILE));      // keeps the canvas at a size browsers can handle
+const engine = new MosaicEngine({ cols: Math.min(60, MAX_COLS), tilePx: TILE, tint: 0.2, detail: 0.06 });
 let source = null, seen = new Set(), busy = false, scale = 1, tx = 0, ty = 0;
 
 // ---------------------------------------------------------------- pan / zoom
@@ -133,6 +135,8 @@ const orig = $('original'), ob = $('orig');
 ob.addEventListener('pointerdown', () => orig.classList.add('on'));
 ['pointerup', 'pointerleave'].forEach(n => ob.addEventListener(n, () => orig.classList.remove('on')));
 
+$('res').value = TILE; $('cols').max = MAX_COLS; $('cols').value = engine.cols; $('v-cols').textContent = engine.cols;
+$('res').onchange = () => { localStorage.setItem('mosaic.tile', $('res').value); location.reload(); };
 $('gid').value = localStorage.getItem('mosaic.clientId') || '';
 $('gconnect').onclick = async () => {
   const id = $('gid').value.trim(); if (!id) return log('Paste your Google OAuth client ID first');
@@ -170,7 +174,7 @@ $('cols').onchange = async () => {
   progress('Loading the Christmas picture…');
   const img = new Image(); img.src = 'target/happy-2027.png'; await img.decode();
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
-  source = new MockDrive(1000);
+  source = new MockDrive(1000, TILE);
   await initialBuild();
   status('source: ' + source.label, true);
 })();

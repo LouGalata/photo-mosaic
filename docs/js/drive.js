@@ -5,14 +5,15 @@ import { makePhoto } from './photos.js';
 
 /** Fake Drive folder: generated photos + anything the user drops in. */
 export class MockDrive {
-  constructor(count = 1000) {
+  constructor(count = 1000, photoSize = 128) {
+    this.photoSize = photoSize;
     this.label = 'Mock Drive (in your browser)';
     this.items = [];
     this.uploads = 0;
     for (let i = 0; i < count; i++) this.items.push(this._generated(`photo_${String(i).padStart(4, '0')}.jpg`, 1000 + i));
   }
   _generated(name, seed) {
-    return { id: name, name, load: async () => makePhoto(mulberry32(seed)) };
+    return { id: name, name, load: async () => makePhoto(mulberry32(seed), this.photoSize) };
   }
   async list() { return this.items; }
   simulateUpload() {

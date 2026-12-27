@@ -48,18 +48,19 @@ export class MosaicEngine {
   setTarget(img) {
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     this.rows = Math.max(1, Math.round((this.cols * h) / w));
+    // The target only needs ~48 px per cell: it drives matching and a faint overlay.
+    const tp = this.tp = Math.min(this.tilePx, 48) & ~1, tw = this.targetW = this.cols * tp, th = this.rows * tp;
     const c = document.createElement('canvas');
-    c.width = this.width; c.height = this.height;
+    c.width = tw; c.height = th;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    this.targetData = ctx.getImageData(0, 0, c.width, c.height).data;
-    const n = this.tilePx;
+    ctx.drawImage(img, 0, 0, tw, th);
+    this.targetData = ctx.getImageData(0, 0, tw, th).data;
     this.cellFeat = new Float32Array(this.nCells * 12);
     this.cellMean = new Float32Array(this.nCells * 3);
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.cols; x++) {
-        const { f, m } = featuresOf(this.targetData, c.width, x * n, y * n, n);
+        const { f, m } = featuresOf(this.targetData, tw, x * tp, y * tp, tp);
         const ci = y * this.cols + x;
         this.cellFeat.set(f, ci * 12); this.cellMean.set(m, ci * 3);
       }
@@ -159,14 +160,14 @@ export class MosaicEngine {
   _renderCell(x, y) {
     const n = this.tilePx, ci = y * this.cols + x, tid = this.assign[ci], out = this._cellImg.data;
     if (tid < 0) { for (let i = 0; i < out.length; i += 4) { out[i] = out[i + 1] = out[i + 2] = 20; out[i + 3] = 255; } return this._cellImg; }
-    const tile = this.tiles[tid], tm = this.tileMean[tid], W = this.cols * n, td = this.targetData;
+    const tile = this.tiles[tid], tm = this.tileMean[tid], W = this.targetW, td = this.targetData, tp = this.tp, k = tp / n;
     const sr = this.tint * (this.cellMean[ci * 3] - tm[0]);
     const sg = this.tint * (this.cellMean[ci * 3 + 1] - tm[1]);
     const sb = this.tint * (this.cellMean[ci * 3 + 2] - tm[2]);
     const a = 1 - this.detail, b = this.detail;
     for (let py = 0; py < n; py++) {
       for (let px = 0; px < n; px++) {
-        const i = (py * n + px) * 4, j = ((y * n + py) * W + x * n + px) * 4;
+        const i = (py * n + px) * 4, j = ((y * tp + ((py * k) | 0)) * W + x * tp + ((px * k) | 0)) * 4;
         out[i] = a * (tile[i] + sr) + b * td[j];
         out[i + 1] = a * (tile[i + 1] + sg) + b * td[j + 1];
         out[i + 2] = a * (tile[i + 2] + sb) + b * td[j + 2];

@@ -127,9 +127,27 @@ $('target').onchange = async e => {
   setStats(); progress(null); fit(); e.target.value = '';
 };
 
-$('save').onclick = () => cv.toBlob(b => {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'happy-2027-mosaic.png'; a.click();
-});
+async function saveImage(maxWidth) {
+  progress('Preparing the image…'); await tick();
+  try {
+    const k = maxWidth ? Math.min(1, maxWidth / cv.width) : 1;
+    const c = document.createElement('canvas');
+    c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(cv, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('your browser cannot make an image this big');
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `happy-2027-mosaic-${c.width}px.png`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    log(`Saved ${c.width}×${c.height} PNG (${(blob.size / 1e6).toFixed(1)} MB)`);
+  } catch (e) {
+    log('⚠ Could not save: ' + e.message + (maxWidth ? '' : ' — try "Save standard size"'));
+  }
+  progress(null);
+}
+$('save').onclick = () => saveImage(4096);
+$('savefull').onclick = () => saveImage(0);
 
 const orig = $('original'), ob = $('orig');
 ob.addEventListener('pointerdown', () => orig.classList.add('on'));

@@ -3,7 +3,9 @@ import { MockDrive, GoogleDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
-const TILE = [96, 128, 160, 192].includes(+localStorage.getItem('mosaic.tile')) ? +localStorage.getItem('mosaic.tile') : 128;
+const SMALL_SCREEN = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+// phones cannot handle huge canvases, so they default to 64 px per photo
+const TILE = [64, 96, 128, 160, 192].includes(+localStorage.getItem('mosaic.tile')) ? +localStorage.getItem('mosaic.tile') : (SMALL_SCREEN ? 64 : 128);
 const MAX_COLS = Math.min(70, Math.floor(12000 / TILE));      // keeps the canvas at a size browsers can handle
 const engine = new MosaicEngine({ cols: Math.min(60, MAX_COLS), tilePx: TILE, tint: 0.2, detail: 0.06 });
 let source = null, seen = new Set(), busy = false, scale = 1, tx = 0, ty = 0;
@@ -19,10 +21,31 @@ view.addEventListener('wheel', e => {
   const ns = Math.min(Math.max(scale * Math.exp(-e.deltaY * 0.0015), 0.05), 8);
   tx = e.clientX - ((e.clientX - tx) * ns) / scale; ty = e.clientY - ((e.clientY - ty) * ns) / scale; scale = ns; apply();
 }, { passive: false });
-let drag = null;
-view.addEventListener('pointerdown', e => { drag = { x: e.clientX - tx, y: e.clientY - ty }; view.classList.add('drag'); view.setPointerCapture(e.pointerId); });
-view.addEventListener('pointermove', e => { if (drag) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; apply(); } });
-view.addEventListener('pointerup', () => { drag = null; view.classList.remove('drag'); });
+// one finger drags, two fingers pinch-zoom (mouse: drag + wheel)
+const ptrs = new Map(); let drag = null, pinch = null;
+const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+view.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); view.setPointerCapture(e.pointerId); view.classList.add('drag');
+  if (ptrs.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()]; drag = null;
+    pinch = { d: dist(), s: scale, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, tx, ty };
+  }
+});
+view.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) {
+    const ns = Math.min(Math.max(pinch.s * dist() / pinch.d, 0.05), 8);
+    tx = pinch.cx - (pinch.cx - pinch.tx) * ns / pinch.s; ty = pinch.cy - (pinch.cy - pinch.ty) * ns / pinch.s; scale = ns; apply();
+  } else if (drag) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; apply(); }
+});
+const endPtr = e => {
+  ptrs.delete(e.pointerId); pinch = null;
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; drag = { x: p.x - tx, y: p.y - ty }; }
+  else { drag = null; view.classList.remove('drag'); }
+};
+view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
 addEventListener('resize', fit);
 
 // ---------------------------------------------------------------- ui helpers
@@ -153,6 +176,9 @@ const orig = $('original'), ob = $('orig');
 ob.addEventListener('pointerdown', () => orig.classList.add('on'));
 ['pointerup', 'pointerleave'].forEach(n => ob.addEventListener(n, () => orig.classList.remove('on')));
 
+const panel = $('panel');
+if (SMALL_SCREEN) panel.classList.add('min');                 // start collapsed on phones so the mosaic is visible
+$('min').onclick = () => panel.classList.toggle('min');
 $('res').value = TILE; $('cols').max = MAX_COLS; $('cols').value = engine.cols; $('v-cols').textContent = engine.cols;
 $('res').onchange = () => { localStorage.setItem('mosaic.tile', $('res').value); location.reload(); };
 $('gid').value = localStorage.getItem('mosaic.clientId') || '';

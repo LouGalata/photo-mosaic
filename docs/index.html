@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Live Happy 2027 Mosaic</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -37,6 +37,18 @@
   #log { margin-top: 10px; font-size: 12px; color: #9fb0d0; max-height: 120px; overflow: hidden; }
   #live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
   #live.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #min { width: 34px; margin: 0; padding: 4px 0; flex: none; }
+  #panel.min .body { display: none; }
+  #panel.min #min { transform: rotate(180deg); }
+  #panel { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  @media (max-width: 700px), (pointer: coarse) {
+    #panel { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: 68vh; max-height: 68dvh; padding: 12px; }
+    #hint { display: none; }
+    button, label.btn { padding: 12px 10px; }
+    summary { padding: 8px 0; }
+    input[type=text], label.ctl select { font-size: 16px; padding: 10px; }   /* 16px stops iPhones zooming into inputs */
+  }
   #hint { position: fixed; bottom: 12px; right: 14px; color: #7d89a6; font-size: 12px; }
   #loading { position: fixed; inset: 0; background: rgba(8,11,20,.85); display: flex; align-items: center; justify-content: center; font-size: 18px; z-index: 5; }
 </style>
@@ -50,8 +62,9 @@
 </div>
 
 <div id="panel">
-  <h1>🎆 Live Happy 2027 Mosaic</h1>
+  <div class="bar"><h1>🎆 Live Happy 2027 Mosaic</h1><button id="min" aria-label="Show or hide controls">▾</button></div>
   <div class="sub"><span id="live"></span><span id="src">starting…</span></div>
+  <div class="body">
   <div class="stat"><span>Photos in library</span><b id="s-photos">–</b></div>
   <div class="stat"><span>Mosaic cells</span><b id="s-cells">–</b></div>
   <div class="stat"><span>Photos used</span><b id="s-used">–</b></div>
@@ -59,7 +72,7 @@
   <button class="primary" id="sim">+ Simulate upload</button>
   <label class="btn">Add your own photos<input type="file" id="photos" accept="image/*" multiple></label>
   <label class="btn">Use my own target picture<input type="file" id="target" accept="image/*"></label>
-  <label class="ctl">Detail per photo <select id="res"><option value="96">96 px</option><option value="128">128 px (default)</option><option value="160">160 px</option><option value="192">192 px (needs a strong computer)</option></select></label>
+  <label class="ctl">Detail per photo <select id="res"><option value="64">64 px (phones)</option><option value="96">96 px</option><option value="128">128 px (default)</option><option value="160">160 px</option><option value="192">192 px (needs a strong computer)</option></select></label>
   <label class="ctl">Tiles across <b id="v-cols">60</b><input type="range" id="cols" min="30" max="70" value="60"></label>
   <label class="ctl">Photo visibility <b><span id="v-vis">70</span>%</b><input type="range" id="vis" min="0" max="100" value="70"></label>
   <button id="orig">Hold to compare with original</button>
@@ -74,6 +87,7 @@
     <button id="gconnect">Connect</button>
   </details>
   <div id="log"></div>
+  </div>
 </div>
 <div id="hint">scroll to zoom · drag to pan · drop photos anywhere</div>
 <div id="loading"><span id="loading-text">Loading…</span></div>

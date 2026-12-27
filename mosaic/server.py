@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 POLL_SECONDS = float(os.environ.get("MOSAIC_POLL", "2"))
 COLS = int(os.environ.get("MOSAIC_COLS", "80"))
 TILE_PX = int(os.environ.get("MOSAIC_TILE", "40"))
-TARGET = Path(os.environ.get("MOSAIC_TARGET", ROOT / "target" / "christmas.png"))
+TARGET = Path(os.environ.get("MOSAIC_TARGET", ROOT / "target" / "happy-2027.png"))
 
 _spec = importlib.util.spec_from_file_location("gen", ROOT / "scripts" / "generate_mock_data.py")
 _gen = importlib.util.module_from_spec(_spec)

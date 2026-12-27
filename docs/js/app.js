@@ -125,7 +125,7 @@ $('target').onchange = async e => {
 };
 
 $('save').onclick = () => cv.toBlob(b => {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'christmas-mosaic.png'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'happy-2027-mosaic.png'; a.click();
 });
 
 const orig = $('original'), ob = $('orig');
@@ -147,7 +147,7 @@ $('gconnect').onclick = async () => {
 // ---------------------------------------------------------------- start
 (async function start() {
   progress('Loading the Christmas picture…');
-  const img = new Image(); img.src = 'target/christmas.png'; await img.decode();
+  const img = new Image(); img.src = 'target/happy-2027.png'; await img.decode();
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
   $('original').getContext('2d').drawImage(img, 0, 0, engine.width, engine.height);
   source = new MockDrive(1000);

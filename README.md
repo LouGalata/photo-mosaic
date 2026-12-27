@@ -31,10 +31,12 @@ Swap the target with `MOSAIC_TARGET=/path/to/image.png`.
   for testing) as Authorized JavaScript origins. Paste the client ID in the "Connect Google Drive" panel.
   Read-only scope; the page picks up new photos in the `mosaic` folder every few seconds while it is open.
 
-## Converting iPhone (HEIC) photos
+## Converting iPhone (HEIC) photos and videos
 Most browsers cannot open HEIC, so convert a local folder first (macOS, nothing to install):
 ```bash
 python3 scripts/convert_heic.py ~/Pictures/my-photos     # writes JPEG copies to my-photos/converted/
 ```
 Originals are untouched; re-running skips files already converted. Upload the `converted` folder into the Drive
-folder (the page scans sub-folders and ignores a HEIC when a JPEG with the same name exists). Videos are ignored.
+folder (the page scans sub-folders and ignores a HEIC when a JPEG with the same name exists).
+Videos (`.mp4`, `.mov`) get their first frame saved as `<name>_video.jpg` in the same folder; use `--no-videos` to skip them.
+The video step uses macOS's built-in AVFoundation through `swift` (Xcode command line tools: `xcode-select --install`), or `ffmpeg` if present.

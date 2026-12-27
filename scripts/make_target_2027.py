@@ -4,8 +4,8 @@
 Writes target/happy-2027.png and docs/target/happy-2027.png
 
 Design: near-black ink background with soft aurora colour, a huge clean "2027"
-filled with a smooth multi-hue mesh gradient, a few hairline fireworks, small
-spaced-out caps below. Colour variety comes from smooth fields, not clutter.
+filled with a smooth multi-hue mesh gradient, a few hairline fireworks.
+No small text: it disappears once the picture is turned into a mosaic. Colour variety comes from smooth fields, not clutter.
 """
 from __future__ import annotations
 
@@ -108,14 +108,6 @@ fill = Image.fromarray(fsmall.astype(np.uint8)).resize((W, H), Image.BICUBIC)
 shadow = mask.filter(ImageFilter.GaussianBlur(26 * S)).point(lambda v: int(v * 0.55))
 img = Image.composite(Image.new("RGB", (W, H), (0, 0, 8)), img, shadow)
 img = Image.composite(fill, img, mask)
-
-# ---- small spaced caps below
-line, f_small = "HAPPY  NEW  YEAR", find_font(int(54 * S), want_bold=False)
-tracked = " ".join(line)  # letter-spacing via spaces
-d = ImageDraw.Draw(img)
-l, t, r, b = d.textbbox((0, 0), tracked, font=f_small)
-d.text(((W - (r - l)) // 2 - l, int(H * 0.80)), tracked, font=f_small, fill=(238, 236, 228))
-d.line([(W // 2 - 70 * S, int(H * 0.77)), (W // 2 + 70 * S, int(H * 0.77))], fill=(214, 184, 120), width=2 * S)
 
 out = img.resize((W // S, H // S), Image.LANCZOS)
 for p in [ROOT / "target" / "happy-2027.png", ROOT / "docs" / "target" / "happy-2027.png"]:

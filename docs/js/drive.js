@@ -21,8 +21,8 @@ export class MockDrive {
   }
   addFiles(files) {
     for (const f of files) {
-      if (!f.type.startsWith('image/')) continue;
-      this.items.push({ id: `file:${f.name}:${f.size}:${f.lastModified}`, name: f.name, load: () => createImageBitmap(f) });
+      if (!f.type.startsWith('image/') && !/\.hei[cf]$/i.test(f.name)) continue;
+      this.items.push({ id: `file:${f.name}:${f.size}:${f.lastModified}`, name: f.name, load: () => decodeBlob(f, f.name) });
     }
   }
 }
@@ -34,6 +34,25 @@ function loadScript(src) {
     s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src));
     document.head.appendChild(s);
   });
+}
+
+// Decode any picture blob. HEIC/HEIF (iPhone photos) is converted in the browser, one at a time.
+let heicQueue = Promise.resolve();
+const isHeic = (blob, name = '') => /hei[cf]/i.test(blob.type) || /\.hei[cf]$/i.test(name);
+
+export async function decodeBlob(blob, name = '') {
+  if (!isHeic(blob, name)) {
+    try { return await createImageBitmap(blob); } catch (e) { if (!/\.hei[cf]$/i.test(name)) throw e; }
+  } else {
+    try { return await createImageBitmap(blob); } catch (_) { /* Chrome/Edge cannot: convert below */ }
+  }
+  const run = heicQueue.then(async () => {
+    await loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js');
+    const out = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.6 });
+    return createImageBitmap(Array.isArray(out) ? out[0] : out);
+  });
+  heicQueue = run.catch(() => {});
+  return run;
 }
 
 /** Real Google Drive: reads the folder named `folderName` with read-only access. */
@@ -101,12 +120,12 @@ export class GoogleDrive {
     if (f.thumbnailLink) {
       try {
         const r = await fetch(f.thumbnailLink.replace(/=s\d+$/, '=s160'));
-        if (r.ok) return await createImageBitmap(await r.blob());
+        if (r.ok) return await decodeBlob(await r.blob(), f.name);
       } catch (_) { /* fall back to the full file */ }
     }
     this._check();
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { headers: { Authorization: 'Bearer ' + this.token } });
     if (!r.ok) throw new Error(`Download ${r.status}`);
-    return createImageBitmap(await r.blob());
+    return decodeBlob(await r.blob(), f.name);
   }
 }

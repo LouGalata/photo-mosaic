@@ -30,3 +30,11 @@ Swap the target with `MOSAIC_TARGET=/path/to/image.png`.
   OAuth client ID of type "Web application" with `https://lougalata.github.io` (and `http://127.0.0.1:8001`
   for testing) as Authorized JavaScript origins. Paste the client ID in the "Connect Google Drive" panel.
   Read-only scope; the page picks up new photos in the `mosaic` folder every few seconds while it is open.
+
+## Converting iPhone (HEIC) photos
+Most browsers cannot open HEIC, so convert a local folder first (macOS, nothing to install):
+```bash
+python3 scripts/convert_heic.py ~/Pictures/my-photos     # writes JPEG copies to my-photos/converted/
+```
+Originals are untouched; re-running skips files already converted. Upload the `converted` folder into the Drive
+folder (the page scans sub-folders and ignores a HEIC when a JPEG with the same name exists). Videos are ignored.

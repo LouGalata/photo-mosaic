@@ -59,9 +59,10 @@ export class GoogleDrive {
       this.client.requestAccessToken();
     });
     const q = `mimeType='application/vnd.google-apps.folder' and name='${this.folderName}' and trashed=false`;
-    const r = await this._api(`files?q=${encodeURIComponent(q)}&fields=files(id,name)`);
+    const r = await this._api(`files?q=${encodeURIComponent(q)}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
     if (!r.files.length) throw new Error(`No folder named "${this.folderName}" found in your Drive`);
-    this.folderId = r.files[0].id;
+    this.folderIds = r.files.map(f => f.id);   // use every folder with that name
+    this.foundFolders = r.files.length;
   }
 
   _check() { if (Date.now() > this.expires) throw new Error('Google session expired — press Connect again'); }
@@ -74,13 +75,25 @@ export class GoogleDrive {
   }
 
   async list() {
-    const items = []; let page = '';
-    do {
-      const q = `'${this.folderId}' in parents and mimeType contains 'image/' and trashed=false`;
-      const r = await this._api(`files?q=${encodeURIComponent(q)}&pageSize=1000&orderBy=createdTime&fields=nextPageToken,files(id,name,thumbnailLink)${page}`);
-      for (const f of r.files) items.push({ id: f.id, name: f.name, load: () => this._load(f) });
-      page = r.nextPageToken ? `&pageToken=${r.nextPageToken}` : '';
-    } while (page);
+    const items = [], queue = [...this.folderIds], seenFolders = new Set(queue);
+    let folders = 0, other = 0;
+    while (queue.length) {
+      const folder = queue.shift(); folders++;
+      let page = '';
+      do {
+        const q = `'${folder}' in parents and trashed=false`;
+        const r = await this._api(`files?q=${encodeURIComponent(q)}&pageSize=1000&orderBy=createdTime&fields=nextPageToken,files(id,name,mimeType,thumbnailLink)&supportsAllDrives=true&includeItemsFromAllDrives=true${page}`);
+        for (const f of r.files) {
+          if (f.mimeType === 'application/vnd.google-apps.folder') {
+            if (!seenFolders.has(f.id)) { seenFolders.add(f.id); queue.push(f.id); }
+          } else if (f.mimeType.startsWith('image/')) {
+            items.push({ id: f.id, name: f.name, load: () => this._load(f) });
+          } else other++;
+        }
+        page = r.nextPageToken ? `&pageToken=${r.nextPageToken}` : '';
+      } while (page);
+    }
+    this.scan = { folders, images: items.length, other, matches: this.foundFolders };
     return items;
   }
 

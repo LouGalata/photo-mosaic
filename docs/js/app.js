@@ -52,10 +52,11 @@ function pop(x, y) {
 // ---------------------------------------------------------------- loading photos
 async function loadItems(items, label) {
   // load in small parallel batches so the page stays responsive
-  const out = [];
+  const out = []; loadItems.failed = 0; loadItems.firstError = '';
   for (let i = 0; i < items.length; i += 12) {
     const batch = items.slice(i, i + 12);
-    const res = await Promise.all(batch.map(it => it.load().then(img => ({ it, img }), e => { console.warn('skip', it.name, e); return null; })));
+    const res = await Promise.all(batch.map(it => it.load().then(img => ({ it, img }), e => {
+      console.warn('skip', it.name, e); loadItems.failed++; loadItems.firstError ||= `${it.name}: ${e.message || e}`; return null; })));
     out.push(...res.filter(Boolean));
     progress(`${label} ${Math.min(i + 12, items.length)} / ${items.length}`);
     await tick();
@@ -66,7 +67,13 @@ async function loadItems(items, label) {
 async function initialBuild() {
   progress('Reading photos…');
   const items = await source.list();
+  if (source.scan) {
+    const sc = source.scan;
+    log(`Drive: ${sc.matches} folder(s) named like that, ${sc.folders} folder(s) scanned, ${sc.images} image file(s), ${sc.other} other file(s)`);
+  }
   const loaded = await loadItems(items, 'Preparing photos');
+  if (loadItems.failed) log(`⚠ ${loadItems.failed} of ${items.length} photos could not be read (${loadItems.firstError})`);
+  if (!items.length) status('⚠ Folder found, but it contains no image files', false);
   engine.reset(); seen = new Set();
   for (const { it, img } of loaded) { engine.addTile(it.name, img); seen.add(it.id); }
   progress('Building mosaic…'); await tick();

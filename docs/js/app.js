@@ -3,7 +3,7 @@ import { MockDrive, GoogleDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
-const engine = new MosaicEngine({ cols: 60, tilePx: 64, tint: 0.2, detail: 0.06 });
+const engine = new MosaicEngine({ cols: 60, tilePx: 96, tint: 0.2, detail: 0.06 });
 let source = null, seen = new Set(), busy = false, scale = 1, tx = 0, ty = 0;
 
 // ---------------------------------------------------------------- pan / zoom

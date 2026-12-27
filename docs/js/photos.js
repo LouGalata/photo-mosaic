@@ -7,7 +7,7 @@ function hsv(h, s, v) {
 }
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-export function makePhoto(rng, size = 96) {
+export function makePhoto(rng, size = 128) {
   const U = (a, b) => a + (b - a) * rng();
   const I = (a, b) => Math.floor(U(a, b + 1));
   const pick = arr => arr[Math.floor(rng() * arr.length)];

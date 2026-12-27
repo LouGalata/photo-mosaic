@@ -3,7 +3,7 @@ import { MockDrive, GoogleDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
-const engine = new MosaicEngine({ cols: 80, tilePx: 32 });
+const engine = new MosaicEngine({ cols: 60, tilePx: 64, tint: 0.2, detail: 0.06 });
 let source = null, seen = new Set(), busy = false, scale = 1, tx = 0, ty = 0;
 
 // ---------------------------------------------------------------- pan / zoom
@@ -40,7 +40,8 @@ const tick = () => new Promise(r => setTimeout(r));
 function resizeCanvas() {
   cv.width = engine.width; cv.height = engine.height;
   stage.style.width = engine.width + 'px'; stage.style.height = engine.height + 'px';
-  $('original').width = engine.width; $('original').height = engine.height;
+  const o = $('original'); o.width = engine.width; o.height = engine.height;
+  if (engine.targetImg) o.getContext('2d').drawImage(engine.targetImg, 0, 0, o.width, o.height);
 }
 
 function pop(x, y) {
@@ -120,7 +121,7 @@ $('target').onchange = async e => {
   engine.targetImg = await createImageBitmap(f);
   engine.setTarget(engine.targetImg); resizeCanvas();
   engine.tiles.length && engine.build();
-  engine.renderAll(ctx); $('original').getContext('2d').drawImage(engine.targetImg, 0, 0, engine.width, engine.height);
+  engine.renderAll(ctx);
   setStats(); progress(null); fit(); e.target.value = '';
 };
 
@@ -144,12 +145,31 @@ $('gconnect').onclick = async () => {
   } catch (e) { status('⚠ ' + e.message, false); progress(null); }
 };
 
+let lookTimer = 0;
+function applyLook() {
+  const v = $('vis').value / 100;
+  engine.tint = 0.5 * (1 - v) + 0.05;      // how far each photo is shifted toward the picture's colour
+  engine.detail = 0.2 * (1 - v);           // how much of the real picture shows through
+  $('v-vis').textContent = $('vis').value;
+}
+$('vis').oninput = () => {
+  applyLook(); clearTimeout(lookTimer);
+  lookTimer = setTimeout(() => engine.built && engine.renderAll(ctx), 60);
+};
+$('cols').oninput = () => { $('v-cols').textContent = $('cols').value; };
+$('cols').onchange = async () => {
+  progress('Rebuilding…'); await tick();
+  engine.cols = +$('cols').value;
+  engine.setTarget(engine.targetImg); resizeCanvas();
+  engine.tiles.length && engine.build();
+  engine.renderAll(ctx); setStats(); progress(null); fit();
+};
+
 // ---------------------------------------------------------------- start
 (async function start() {
   progress('Loading the Christmas picture…');
   const img = new Image(); img.src = 'target/happy-2027.png'; await img.decode();
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
-  $('original').getContext('2d').drawImage(img, 0, 0, engine.width, engine.height);
   source = new MockDrive(1000);
   await initialBuild();
   status('source: ' + source.label, true);

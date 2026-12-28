@@ -14,6 +14,7 @@
   canvas { display: block; }
   #original { position: absolute; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; transition: opacity .25s; pointer-events: none; }
   #original.on { opacity: 1; }
+  #frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .pop { position: absolute; pointer-events: none; opacity: 0; animation: pop 2.2s ease-out forwards; outline: 3px solid #ffd54a; }
   @keyframes pop { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 1; outline-color: transparent; } }
   #panel { position: fixed; top: 14px; left: 14px; width: 280px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px; border-radius: 12px; background: rgba(15,20,35,.85); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.08); }
@@ -58,6 +59,7 @@
   <div id="stage">
     <canvas id="cv"></canvas>
     <canvas id="original"></canvas>
+    <img id="frame" src="frame/garland.png?v=5" alt="">
   </div>
 </div>
 
@@ -91,6 +93,6 @@
 </div>
 <div id="hint">scroll to zoom · drag to pan · drop photos anywhere</div>
 <div id="loading"><span id="loading-text">Loading…</span></div>
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

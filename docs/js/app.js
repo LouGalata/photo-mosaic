@@ -1,5 +1,5 @@
-import { MosaicEngine } from './engine.js?v=4';
-import { MockDrive, GoogleDrive } from './drive.js?v=4';
+import { MosaicEngine } from './engine.js?v=5';
+import { MockDrive, GoogleDrive } from './drive.js?v=5';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -166,6 +166,7 @@ async function saveImage(maxWidth) {
     c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k);
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
     g.drawImage(cv, 0, 0, c.width, c.height);
+    const fr = $('frame'); if (fr.complete && fr.naturalWidth) g.drawImage(fr, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     if (!blob) throw new Error('your browser cannot make an image this big');
     const url = URL.createObjectURL(blob), a = document.createElement('a');

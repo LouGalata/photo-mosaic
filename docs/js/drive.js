@@ -1,7 +1,7 @@
 // Photo sources. Every source offers: label, async list() -> [{id, name, load()}].
 // load() resolves to something drawable (ImageBitmap / canvas).
-import { mulberry32 } from './engine.js?v=5';
-import { makePhoto } from './photos.js?v=5';
+import { mulberry32 } from './engine.js?v=6';
+import { makePhoto } from './photos.js?v=6';
 
 /** Fake Drive folder: generated photos + anything the user drops in. */
 export class MockDrive {

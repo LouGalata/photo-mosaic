@@ -12,7 +12,7 @@ const DIGIT_COLORS = ['#e2631f', '#f0a30a', '#1f9d8a', '#d93b30'].map(hex);   //
 export function designFixed(cols, rows) {
   const out = new Array(cols * rows).fill(null);
   const set = (x, y, c, kind) => { if (x >= 0 && y >= 0 && x < cols && y < rows) out[y * cols + x] = { c, kind }; };
-  const B = 3;                                              // the garland picture covers about this many cells
+  const B = 5;                                              // keeps "2027" clear of the garland
   // "2027" in the bottom-right, every pixel a framed colour tile
   const gw = 4, gap = 1, w = 4 * gw + 3 * gap, h = 7;
   const x0 = cols - B - 2 - w, y0 = rows - B - 2 - h;

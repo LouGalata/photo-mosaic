@@ -1,5 +1,5 @@
-import { MosaicEngine } from './engine.js?v=5';
-import { MockDrive, GoogleDrive } from './drive.js?v=5';
+import { MosaicEngine } from './engine.js?v=6';
+import { MockDrive, GoogleDrive } from './drive.js?v=6';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');

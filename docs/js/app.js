@@ -1,5 +1,5 @@
-import { MosaicEngine } from './engine.js?v=6';
-import { MockDrive, GoogleDrive } from './drive.js?v=6';
+import { MosaicEngine } from './engine.js?v=7';
+import { MockDrive, GoogleDrive } from './drive.js?v=7';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -225,7 +225,7 @@ $('cols').onchange = async () => {
 // ---------------------------------------------------------------- start
 (async function start() {
   progress('Loading the Christmas picture…');
-  const img = new Image(); img.src = 'target/happy-2027.png'; await img.decode();
+  const img = new Image(); img.src = 'target/happy-2027.png?v=7'; await img.decode();
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
   source = new MockDrive(1000, TILE);
   await initialBuild();

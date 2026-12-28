@@ -72,42 +72,22 @@ edge = np.clip(np.sqrt(((xs / W - 0.5) * 1.15) ** 2 + ((ys / H - 0.5) * 1.3) ** 
 bg = ink * (1 - 0.55 * edge) + aur * 0.55 * edge
 img = Image.fromarray(np.clip(bg, 0, 255).astype(np.uint8))
 
-# ---- hairline fireworks (cream/gold, thin, a little blurred glow)
+# ---- fireworks in many hues (the message itself is made of fixed tiles in the page)
 fw = Image.new("RGB", (W, H), (0, 0, 0))
 d = ImageDraw.Draw(fw)
-for bx, by, R, n in [(0.20, 0.20, 190, 36), (0.82, 0.17, 230, 40), (0.88, 0.78, 150, 30), (0.11, 0.80, 160, 30)]:
+bursts = [(0.18, 0.28, 300, 44, 0.60), (0.80, 0.25, 340, 48, 0.92), (0.50, 0.14, 260, 40, 0.12), (0.14, 0.78, 280, 40, 0.40),
+          (0.86, 0.76, 300, 44, 0.78), (0.50, 0.86, 250, 38, 0.05), (0.33, 0.55, 200, 30, 0.50), (0.68, 0.52, 210, 32, 0.15)]
+for bx, by, R, n, hue in bursts:
     cx, cy = bx * W, by * H
     for k in range(n):
         a = k / n * math.tau + rng.uniform(-.02, .02)
-        r0, r1 = R * S * rng.uniform(.22, .35), R * S * rng.uniform(.75, 1.0)
-        d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r1, cy + math.sin(a) * r1)],
-               fill=(250, 232, 190), width=2 * S)
+        col = tuple(int(c) for c in rgb(hue + rng.uniform(-.05, .05), .55, 1))
+        r0, r1 = R * S * rng.uniform(.15, .3), R * S * rng.uniform(.7, 1.0)
+        d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r1, cy + math.sin(a) * r1)], fill=col, width=5 * S)
         x, y = cx + math.cos(a) * r1, cy + math.sin(a) * r1
-        d.ellipse([x - 4 * S, y - 4 * S, x + 4 * S, y + 4 * S], fill=(255, 244, 214))
-img = ImageChops.add(img, fw.point(lambda v: int(v * 0.8)))
-img = ImageChops.screen(img, fw.filter(ImageFilter.GaussianBlur(10 * S)).point(lambda v: int(v * 0.5)))
-
-# ---- huge clean "2027" with a smooth mesh gradient
-text, f_big = "2027", find_font(int(560 * S))
-tmp = ImageDraw.Draw(Image.new("L", (1, 1)))
-l, t, r, b = tmp.textbbox((0, 0), text, font=f_big)
-tw, th = r - l, b - t
-px, py = (W - tw) // 2 - l, int(H * 0.50) - th // 2 - t
-mask = Image.new("L", (W, H), 0)
-ImageDraw.Draw(mask).text((px, py), text, font=f_big, fill=255)
-
-x0, x1, y0, y1 = (W - tw) / 2 / W, (W + tw) / 2 / W, (H * 0.50 - th / 2) / H, (H * 0.50 + th / 2) / H
-fill_pts = [(x0, y0, rgb(0.60, .75, 1)), (x0 + .25 * (x1 - x0), y1, rgb(0.50, .8, 1)),
-            (x0 + .5 * (x1 - x0), y0, rgb(0.78, .75, 1)), (x0 + .55 * (x1 - x0), y1, rgb(0.92, .75, 1)),
-            (x1, y0, rgb(0.08, .85, 1)), (x1, y1, rgb(0.14, .85, 1)), (x0, y1, rgb(0.40, .75, .95)),
-            (x0 + .5 * (x1 - x0), (y0 + y1) / 2, rgb(0.0, .0, 1))]
-fsmall = mesh(fill_pts, W // 8, H // 8, 0.20)
-fill = Image.fromarray(fsmall.astype(np.uint8)).resize((W, H), Image.BICUBIC)
-
-# soft shadow under the numerals, then the gradient-filled numerals
-shadow = mask.filter(ImageFilter.GaussianBlur(26 * S)).point(lambda v: int(v * 0.55))
-img = Image.composite(Image.new("RGB", (W, H), (0, 0, 8)), img, shadow)
-img = Image.composite(fill, img, mask)
+        d.ellipse([x - 9 * S, y - 9 * S, x + 9 * S, y + 9 * S], fill=(255, 246, 220))
+img = ImageChops.add(img, fw.point(lambda v: int(v * 0.9)))
+img = ImageChops.screen(img, fw.filter(ImageFilter.GaussianBlur(16 * S)).point(lambda v: int(v * 0.7)))
 
 out = img.resize((W // S, H // S), Image.LANCZOS)
 for p in [ROOT / "target" / "happy-2027.png", ROOT / "docs" / "target" / "happy-2027.png"]:

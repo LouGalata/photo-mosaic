@@ -1,5 +1,5 @@
 // Mosaic engine (browser port of mosaic/engine.py).
-import { designFixed } from './fixed.js?v=6';
+import { designFixed } from './fixed.js?v=7';
 const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export function mulberry32(a) {

@@ -1,5 +1,5 @@
-import { MosaicEngine } from './engine.js';
-import { MockDrive, GoogleDrive } from './drive.js';
+import { MosaicEngine } from './engine.js?v=4';
+import { MockDrive, GoogleDrive } from './drive.js?v=4';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -66,7 +66,11 @@ function resizeCanvas() {
   cv.width = engine.width; cv.height = engine.height;
   stage.style.width = engine.width + 'px'; stage.style.height = engine.height + 'px';
   const o = $('original'); o.width = engine.width; o.height = engine.height;
-  if (engine.targetImg) o.getContext('2d').drawImage(engine.targetImg, 0, 0, o.width, o.height);
+  if (engine.targetImg) {
+    const og = o.getContext('2d'), n = engine.tilePx;
+    og.drawImage(engine.targetImg, 0, 0, o.width, o.height);
+    engine.fixed.forEach((f, ci) => { if (f) { og.fillStyle = `rgb(${f.c})`; og.fillRect((ci % engine.cols) * n, Math.floor(ci / engine.cols) * n, n, n); } });
+  }
 }
 
 function pop(x, y) {

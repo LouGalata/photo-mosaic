@@ -1,4 +1,5 @@
 // Mosaic engine (browser port of mosaic/engine.py).
+import { designFixed } from './fixed.js?v=4';
 const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export function mulberry32(a) {
@@ -65,6 +66,7 @@ export class MosaicEngine {
         this.cellFeat.set(f, ci * 12); this.cellMean.set(m, ci * 3);
       }
     }
+    this.fixed = designFixed(this.cols, this.rows);
     this.assign = new Int32Array(this.nCells).fill(-1);
     this.built = false;
     this.usage = this.tiles.map(() => 0);
@@ -117,6 +119,7 @@ export class MosaicEngine {
     for (let i = N - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     const cost = new Float32Array(T);
     for (const ci of order) {
+      if (this.fixed[ci]) continue;
       const y = Math.floor(ci / this.cols), x = ci % this.cols;
       for (let t = 0; t < T; t++) cost[t] = this._dist(this.tileFeat[t], ci) + this.reusePenalty * this.usage[t];
       for (const id of this._neighbors(x, y)) cost[id] += 1;
@@ -134,6 +137,7 @@ export class MosaicEngine {
     const N = this.nCells, gain = new Float32Array(N), f = this.tileFeat[tid];
     for (let ci = 0; ci < N; ci++) {
       const cur = this.assign[ci];
+      if (cur < 0) { gain[ci] = -1; continue; }
       const costCur = this._dist(this.tileFeat[cur], ci) + this.reusePenalty * (this.usage[cur] - 1);
       gain[ci] = costCur - this._dist(f, ci);
     }
@@ -145,7 +149,7 @@ export class MosaicEngine {
       if (chosen.length >= budget) break;
       if (gain[ci] <= 0 && (chosen.length >= minCells || gain[ci] < -tolerance)) break;
       const y = Math.floor(ci / this.cols), x = ci % this.cols;
-      if (blocked.has(ci)) continue;
+      if (blocked.has(ci) || this.assign[ci] < 0) continue;
       chosen.push({ x, y });
       for (const [dx, dy] of NB) blocked.add((y + dy) * this.cols + x + dx);
     }
@@ -159,6 +163,7 @@ export class MosaicEngine {
   /** Render one cell into the shared ImageData (tinted + a touch of the real target). */
   _renderCell(x, y) {
     const n = this.tilePx, ci = y * this.cols + x, tid = this.assign[ci], out = this._cellImg.data;
+    if (this.fixed[ci]) return this._renderFixed(this.fixed[ci]);
     if (tid < 0) { for (let i = 0; i < out.length; i += 4) { out[i] = out[i + 1] = out[i + 2] = 20; out[i + 3] = 255; } return this._cellImg; }
     const tile = this.tiles[tid], tm = this.tileMean[tid], W = this.targetW, td = this.targetData, tp = this.tp, k = tp / n;
     const sr = this.tint * (this.cellMean[ci * 3] - tm[0]);
@@ -174,58 +179,33 @@ export class MosaicEngine {
         out[i + 3] = 255;
       }
     }
-    this._frame(out);
     return this._cellImg;
   }
 
-  /** Same festive frame on every photo: red band, gold line, snow dots in the corners. */
-  _frameOverlay() {
-    const n = this.tilePx;
-    if (this._fo && this._fo.n === n) return this._fo.px;
-    const c = document.createElement('canvas'); c.width = c.height = n;
-    const g = c.getContext('2d'), w = Math.max(3, Math.round(n * 0.05)), l = Math.max(1, Math.round(n * 0.018));
-    g.fillStyle = '#b3202e'; g.fillRect(0, 0, n, n);
-    g.clearRect(w, w, n - 2 * w, n - 2 * w);
-    g.strokeStyle = '#f2c14e'; g.lineWidth = l; g.strokeRect(w - l / 2, w - l / 2, n - 2 * w + l, n - 2 * w + l);
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, l * 0.6); g.setLineDash([l * 1.2, w * 1.1]);
-    g.strokeRect(w / 2, w / 2, n - w, n - w);
-    g.setLineDash([]); g.fillStyle = '#1f7a45';
-    const r = w * 0.95;
-    for (const [cx, cy] of [[w, w], [n - w, w], [w, n - w], [n - w, n - w]]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); }
-    g.fillStyle = '#fff';
-    for (const [cx, cy] of [[w, w], [n - w, w], [w, n - w], [n - w, n - w]]) { g.beginPath(); g.arc(cx, cy, r * 0.35, 0, 7); g.fill(); }
-    this._fo = { n, px: g.getImageData(0, 0, n, n).data };
-    return this._fo.px;
-  }
-
-  _frame(out) {
-    const f = this._frameOverlay();
-    for (let i = 0; i < out.length; i += 4) {
-      const a = f[i + 3]; if (!a) continue;
-      const k = a / 255;
-      out[i] = out[i] * (1 - k) + f[i] * k; out[i + 1] = out[i + 1] * (1 - k) + f[i + 1] * k; out[i + 2] = out[i + 2] * (1 - k) + f[i + 2] * k;
+  /** Fixed tile: solid colour with a bevel; leaves get texture, orbs get a shiny ball. */
+  _renderFixed(fx) {
+    const n = this.tilePx, out = this._cellImg.data, [r, g, b] = fx.c, bev = Math.max(2, n * 0.05);
+    for (let py = 0; py < n; py++) {
+      for (let px = 0; px < n; px++) {
+        const i = (py * n + px) * 4;
+        let k = 1;
+        if (fx.kind === 'orb') {
+          const u = (px + 0.5) / n * 2 - 1, v = (py + 0.5) / n * 2 - 1, d2 = u * u + v * v;
+          const hl = Math.max(0, 1 - ((u + 0.35) ** 2 + (v + 0.4) ** 2) * 9);
+          if (d2 > 0.62) { out[i] = 14; out[i + 1] = 60; out[i + 2] = 34; out[i + 3] = 255; continue; }
+          k = 1.1 - 0.45 * d2;
+          out[i] = Math.min(255, r * k + 200 * hl); out[i + 1] = Math.min(255, g * k + 200 * hl); out[i + 2] = Math.min(255, b * k + 200 * hl); out[i + 3] = 255;
+          continue;
+        }
+        if (fx.kind === 'leaf') k = 0.85 + 0.3 * Math.abs(Math.sin((px + py) * 0.35 + (px - py) * 0.05));
+        if (px < bev || py < bev) k *= 1.18; else if (px >= n - bev || py >= n - bev) k *= 0.75;
+        out[i] = Math.min(255, r * k); out[i + 1] = Math.min(255, g * k); out[i + 2] = Math.min(255, b * k); out[i + 3] = 255;
+      }
     }
+    return this._cellImg;
   }
 
-  /** Fixed "2027" in the bottom-right corner, drawn above the photos. */
-  _badge(ctx) {
-    const n = this.tilePx, h = n * 1.6, w = n * 4.4, m = n * 0.35;
-    const x = this.width - w - m, y = this.height - h - m;
-    ctx.save();
-    ctx.fillStyle = 'rgba(10,12,28,.78)'; ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(2, n * 0.05);
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, n * 0.2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f7d774'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `800 ${Math.round(h * 0.72)}px "Futura","Helvetica Neue",Arial,sans-serif`;
-    ctx.fillText('2027', x + w / 2, y + h / 2 + h * 0.04, w * 0.9);
-    ctx.restore();
-  }
-
-  drawCell(ctx, x, y) {
-    const n = this.tilePx;
-    ctx.putImageData(this._renderCell(x, y), x * n, y * n);
-    const bx = this.width - n * 4.75, by = this.height - n * 1.95;      // redraw the badge if this cell touches it
-    if ((x + 1) * n > bx && (y + 1) * n > by) this._badge(ctx);
-  }
+  drawCell(ctx, x, y) { ctx.putImageData(this._renderCell(x, y), x * this.tilePx, y * this.tilePx); }
 
   /** A standalone canvas of one cell (for the "pop" animation). */
   cellCanvas(x, y) {

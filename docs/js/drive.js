@@ -42,6 +42,16 @@ let heicQueue = Promise.resolve();
 const isHeic = (blob, name = '') => /hei[cf]/i.test(blob.type) || /\.hei[cf]$/i.test(name);
 
 export async function decodeBlob(blob, name = '') {
+  const bmp = await decodeRaw(blob, name);
+  const m = Math.max(bmp.width, bmp.height);
+  if (m <= 256) return bmp;                 // keep phones' memory low: never hold full-size photos
+  const k = 256 / m, c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  return c;
+}
+
+async function decodeRaw(blob, name = '') {
   if (!isHeic(blob, name)) {
     try { return await createImageBitmap(blob); } catch (e) { if (!/\.hei[cf]$/i.test(name)) throw e; }
   } else {

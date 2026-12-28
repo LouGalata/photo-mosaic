@@ -90,14 +90,18 @@ async function loadItems(items, label) {
   return out;
 }
 
+let buildId = 0;
 async function initialBuild() {
+  const my = ++buildId, src = source;      // a newer build (e.g. Connect pressed meanwhile) cancels this one
   progress('Reading photos…');
-  const items = await source.list();
-  if (source.scan) {
-    const sc = source.scan;
+  const items = await src.list();
+  if (my !== buildId) return;
+  if (src.scan) {
+    const sc = src.scan;
     log(`Drive: ${sc.matches} folder(s) named like that, ${sc.folders} folder(s) scanned, ${sc.images} image file(s), ${sc.other} other file(s)`);
   }
   const loaded = await loadItems(items, 'Preparing photos');
+  if (my !== buildId) return;
   if (loadItems.failed) log(`⚠ ${loadItems.failed} of ${items.length} photos could not be read (${loadItems.firstError})`);
   if (!items.length) status('⚠ Folder found, but it contains no image files', false);
   engine.reset(); seen = new Set();
@@ -220,5 +224,5 @@ $('cols').onchange = async () => {
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
   source = new MockDrive(1000, TILE);
   await initialBuild();
-  status('source: ' + source.label, true);
+  if (source instanceof MockDrive) status('source: ' + source.label, true);
 })();

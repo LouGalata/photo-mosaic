@@ -174,10 +174,58 @@ export class MosaicEngine {
         out[i + 3] = 255;
       }
     }
+    this._frame(out);
     return this._cellImg;
   }
 
-  drawCell(ctx, x, y) { ctx.putImageData(this._renderCell(x, y), x * this.tilePx, y * this.tilePx); }
+  /** Same festive frame on every photo: red band, gold line, snow dots in the corners. */
+  _frameOverlay() {
+    const n = this.tilePx;
+    if (this._fo && this._fo.n === n) return this._fo.px;
+    const c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d'), w = Math.max(3, Math.round(n * 0.05)), l = Math.max(1, Math.round(n * 0.018));
+    g.fillStyle = '#b3202e'; g.fillRect(0, 0, n, n);
+    g.clearRect(w, w, n - 2 * w, n - 2 * w);
+    g.strokeStyle = '#f2c14e'; g.lineWidth = l; g.strokeRect(w - l / 2, w - l / 2, n - 2 * w + l, n - 2 * w + l);
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, l * 0.6); g.setLineDash([l * 1.2, w * 1.1]);
+    g.strokeRect(w / 2, w / 2, n - w, n - w);
+    g.setLineDash([]); g.fillStyle = '#1f7a45';
+    const r = w * 0.95;
+    for (const [cx, cy] of [[w, w], [n - w, w], [w, n - w], [n - w, n - w]]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); }
+    g.fillStyle = '#fff';
+    for (const [cx, cy] of [[w, w], [n - w, w], [w, n - w], [n - w, n - w]]) { g.beginPath(); g.arc(cx, cy, r * 0.35, 0, 7); g.fill(); }
+    this._fo = { n, px: g.getImageData(0, 0, n, n).data };
+    return this._fo.px;
+  }
+
+  _frame(out) {
+    const f = this._frameOverlay();
+    for (let i = 0; i < out.length; i += 4) {
+      const a = f[i + 3]; if (!a) continue;
+      const k = a / 255;
+      out[i] = out[i] * (1 - k) + f[i] * k; out[i + 1] = out[i + 1] * (1 - k) + f[i + 1] * k; out[i + 2] = out[i + 2] * (1 - k) + f[i + 2] * k;
+    }
+  }
+
+  /** Fixed "2027" in the bottom-right corner, drawn above the photos. */
+  _badge(ctx) {
+    const n = this.tilePx, h = n * 1.6, w = n * 4.4, m = n * 0.35;
+    const x = this.width - w - m, y = this.height - h - m;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,12,28,.78)'; ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(2, n * 0.05);
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, n * 0.2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f7d774'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(h * 0.72)}px "Futura","Helvetica Neue",Arial,sans-serif`;
+    ctx.fillText('2027', x + w / 2, y + h / 2 + h * 0.04, w * 0.9);
+    ctx.restore();
+  }
+
+  drawCell(ctx, x, y) {
+    const n = this.tilePx;
+    ctx.putImageData(this._renderCell(x, y), x * n, y * n);
+    const bx = this.width - n * 4.75, by = this.height - n * 1.95;      // redraw the badge if this cell touches it
+    if ((x + 1) * n > bx && (y + 1) * n > by) this._badge(ctx);
+  }
 
   /** A standalone canvas of one cell (for the "pop" animation). */
   cellCanvas(x, y) {

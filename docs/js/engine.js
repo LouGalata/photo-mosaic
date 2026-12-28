@@ -197,6 +197,11 @@ export class MosaicEngine {
           out[i] = Math.min(255, r * k + 200 * hl); out[i + 1] = Math.min(255, g * k + 200 * hl); out[i + 2] = Math.min(255, b * k + 200 * hl); out[i + 3] = 255;
           continue;
         }
+        if (fx.kind === 'framed') {
+          const fw = Math.max(3, n * 0.1), e = Math.min(px, py, n - 1 - px, n - 1 - py);
+          if (e < fw) { const c = e < fw * 0.4 ? 0.55 : 1; out[i] = 250 * c; out[i + 1] = 240 * c; out[i + 2] = 215 * c; out[i + 3] = 255; continue; }
+          k = 1.12 - 0.3 * ((px + py) / (2 * n));
+        }
         if (fx.kind === 'leaf') k = 0.85 + 0.3 * Math.abs(Math.sin((px + py) * 0.35 + (px - py) * 0.05));
         if (px < bev || py < bev) k *= 1.18; else if (px >= n - bev || py >= n - bev) k *= 0.75;
         out[i] = Math.min(255, r * k); out[i + 1] = Math.min(255, g * k); out[i + 2] = Math.min(255, b * k); out[i + 3] = 255;

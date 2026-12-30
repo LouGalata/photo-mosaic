@@ -5,7 +5,8 @@
 
 Timeline: hold on the whole picture -> one slow eased dive to --depth tiles across -> glide at that constant
 depth along a gentle curve at a constant, very slow --speed -> rise and drift back out to the whole picture ->
-hold. The first and last frames are identical. Needs ffmpeg on the PATH.
+hold. With --cycles N this repeats N times (rises of varying height in between, last one back to the whole picture).
+The first and last frames are identical. Needs ffmpeg on the PATH.
 """
 import argparse
 import math
@@ -32,6 +33,8 @@ ap.add_argument("--ramp", type=float, default=4, help="seconds to ease the glide
 ap.add_argument("--wave", type=float, default=2.5, help="sideways wobble of the path, in tiles")
 ap.add_argument("--wavelength", type=float, default=26, help="tiles per wobble")
 ap.add_argument("--row", type=float, default=0.49, help="vertical position of the path as a fraction (0.49 = the NEW YEAR line)")
+ap.add_argument("--cycles", type=int, default=1, help="number of dive / glide / rise rounds (1 = a single dive, one long glide, one pull-out)")
+ap.add_argument("--peaks", default="30,16,40,22,30,12", help="tiles across at the top of each intermediate rise, in order (cycled); the last rise always returns to the whole picture")
 ap.add_argument("--clip", default="", help="render only start,end seconds")
 ap.add_argument("--bg", default="0b0f1a")
 a = ap.parse_args()
@@ -83,19 +86,62 @@ else:
     x0 = a.cols / 2 - (glide_len + a.speed * a.pullout / 2) / 2
     def path(s): return x0 + np.interp(s, arc, xs), a.row * rows + np.interp(s, arc, ys)
 
-glide_time = glide_len / a.speed + a.ramp / 2
-if not a.seconds: a.seconds = a.hold * 2 + a.dive + glide_time + a.pullout
-t_dive0 = a.hold; t_g0 = t_dive0 + a.dive; t_g1 = a.seconds - a.hold - a.pullout; t_end = a.seconds - a.hold
-assert t_g1 - t_g0 > a.ramp * 2, "not enough time for the glide: lower --pullout/--dive or raise --seconds"
+def hermite_(u, p0, p1, m0, m1):
+    return (2*u**3 - 3*u**2 + 1) * p0 + (u**3 - 2*u**2 + u) * m0 + (-2*u**3 + 3*u**2) * p1 + (u**3 - u**2) * m1
 
-n = round(a.seconds * a.fps)
-T = np.arange(n) / a.fps
-v = np.zeros(n)                                       # speed (tiles/s)
-for i, t in enumerate(T):
-    if t < t_g0: continue
-    if t <= t_g1: v[i] = a.speed * min(ss((t - t_g0) / a.ramp), 1)
-    elif t < t_end: v[i] = a.speed * (1 - ss((t - t_g1) / a.pullout))      # drift fades while pulling out
-S = np.cumsum(v) / a.fps
+ZA = WA = None
+if a.cycles > 1:
+    N = a.cycles
+    peaks = [float(x) for x in a.peaks.split(",")]
+    clampf = lambda x: min(max(x, 0.35), 1.0)
+    pz = [max(0.0, math.log(vw1 / (peaks[c % len(peaks)] * tile))) for c in range(N - 1)] + [0.0]
+    rise_d = [a.pullout * clampf((Ld - z) / Ld) for z in pz]
+    dive_d = [a.dive * clampf((Ld - z) / Ld) for z in [0.0] + pz[:-1]]
+    mid_drift = sum(a.speed * rise_d[c] / 2 for c in range(N - 1))
+    seg = (glide_len - mid_drift) / N
+    glide_d = seg / a.speed + a.ramp / 2
+    ph, t = [], a.hold                                    # (t0, t1, kind, z0, z1, cycle)
+    z = 0.0
+    for c in range(N):
+        ph.append((t, t + dive_d[c], "dive", z, Ld, c)); t += dive_d[c]
+        ph.append((t, t + glide_d, "glide", Ld, Ld, c)); t += glide_d
+        ph.append((t, t + rise_d[c], "rise", Ld, pz[c], c)); t += rise_d[c]
+        z = pz[c]
+    a.seconds = t + a.hold
+    n = round(a.seconds * a.fps)
+    T = np.arange(n) / a.fps
+    v, ZA, WA = np.zeros(n), np.zeros(n), np.zeros(n)
+    for i, t in enumerate(T):
+        for (t0, t1, kind, z0, z1, c) in ph:
+            if not t0 <= t < t1: continue
+            u = (t - t0) / (t1 - t0)
+            if kind == "dive":
+                ZA[i] = z0 + (z1 - z0) * u * u * (3 - 2 * u); WA[i] = ss(u) if c == 0 else 1
+            elif kind == "glide":
+                ZA[i] = Ld; WA[i] = 1; v[i] = a.speed * min(ss((t - t0) / a.ramp), 1)
+            else:
+                v[i] = a.speed * (1 - ss(u)); WA[i] = (1 - ss(u)) if c == N - 1 else 1
+                if c < N - 1: ZA[i] = z0 + (z1 - z0) * u * u * (3 - 2 * u)
+                else:
+                    k = 0.25
+                    ZA[i] = hermite_(u / k, Ld, L6, 0, (0 - Ld) * k * 0.8) if u < k else hermite_((u - k) / (1 - k), L6, 0.0, (0 - Ld) * 0.8 * (1 - k), 0)
+    print("phases:", " ".join(f"{k}{c + 1}@{t0:.0f}-{t1:.0f}s" for (t0, t1, k, _, _, c) in ph))
+    t_g0, t_g1, t_end = ph[1][0], ph[-1][0], ph[-1][1]
+    S = np.cumsum(v) / a.fps
+else:
+    glide_time = glide_len / a.speed + a.ramp / 2
+    if not a.seconds: a.seconds = a.hold * 2 + a.dive + glide_time + a.pullout
+    t_dive0 = a.hold; t_g0 = t_dive0 + a.dive; t_g1 = a.seconds - a.hold - a.pullout; t_end = a.seconds - a.hold
+    assert t_g1 - t_g0 > a.ramp * 2, "not enough time for the glide: lower --pullout/--dive or raise --seconds"
+
+    n = round(a.seconds * a.fps)
+    T = np.arange(n) / a.fps
+    v = np.zeros(n)                                       # speed (tiles/s)
+    for i, t in enumerate(T):
+        if t < t_g0: continue
+        if t <= t_g1: v[i] = a.speed * min(ss((t - t_g0) / a.ramp), 1)
+        elif t < t_end: v[i] = a.speed * (1 - ss((t - t_g1) / a.pullout))      # drift fades while pulling out
+    S = np.cumsum(v) / a.fps
 
 
 def hermite(u, p0, p1, m0, m1):
@@ -119,6 +165,12 @@ def focus(i, t):
     elif t < t_end: w = 1 - ss((t - t_g1) / a.pullout)       # and back to the centre while rising
     else: w = 0.0
     return (0.5 * a.cols * (1 - w) + px * w) * tile, (0.5 * rows * (1 - w) + py * w) * tile
+
+if ZA is not None:
+    log_zoom = lambda t: ZA[min(int(round(t * a.fps)), n - 1)]
+    def focus(i, t):
+        px, py = path(S[i]); w = WA[i]
+        return (0.5 * a.cols * (1 - w) + px * w) * tile, (0.5 * rows * (1 - w) + py * w) * tile
 
 lo, hi = (0, n) if not a.clip else (int(float(a.clip.split(",")[0]) * a.fps), min(n, int(float(a.clip.split(",")[1]) * a.fps)))
 print(f"{a.path} path, {a.depth} tiles across, {a.speed} tiles/s, total {a.seconds:.0f} s, path ~{S[-1]:.0f} tiles | glide {t_g0:.0f}-{t_g1:.0f}s, pull-out {t_g1:.0f}-{t_end:.0f}s | frames {lo}-{hi}")

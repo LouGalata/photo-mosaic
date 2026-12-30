@@ -1,37 +1,17 @@
-// Fixed (non-photo) tiles: "HAPPY NEW YEAR 2027" built from gold tiles.
+// Fixed (non-photo) tiles: "HAPPY NEW YEAR 2027" in pale-orange solid tiles (mask from lettering.js).
+import { MASK } from './lettering.js?v=9';
 
-const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const G = {
-  H: ['X...X', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
-  A: ['.XXX.', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
-  P: ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X....', 'X....', 'X....'],
-  Y: ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
-  N: ['X...X', 'XX..X', 'X.X.X', 'X..XX', 'X...X', 'X...X', 'X...X'],
-  E: ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'XXXXX'],
-  W: ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
-  R: ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X.X..', 'X..X.', 'X...X'],
-  2: ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
-  0: ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
-  7: ['XXXXX', '....X', '...X.', '..X..', '.X...', '.X...', '.X...'],
-};
-const LINES = ['HAPPY', 'NEW YEAR', '2027'];
-const COLORS = [[238, 198, 110]];   // champagne gold
+const TOP = [255, 216, 176], BOT = [240, 162, 104];
 
-/** Returns an array (cols*rows) of null or { c: [r,g,b], kind: 'leaf' | 'orb' | 'flat' }. */
+/** Returns an array (cols*rows) of null or { c: [r,g,b], kind: 'solid' }. */
 export function designFixed(cols, rows) {
   const out = new Array(cols * rows).fill(null);
-  const set = (x, y, c, kind) => { if (x >= 0 && y >= 0 && x < cols && y < rows) out[y * cols + x] = { c, kind }; };
-  const widthOf = t => [...t].reduce((n, ch) => n + (ch === ' ' ? 3 : 6), -1);
-  const total = LINES.length * 7 + (LINES.length - 1) * 2;
-  let y = Math.round((rows - total) / 2), k = 0;
-  for (const line of LINES) {
-    let x = Math.round((cols - widthOf(line)) / 2);
-    for (const ch of line) {
-      if (ch === ' ') { x += 3; continue; }
-      G[ch].forEach((row, r) => [...row].forEach((v, c) => { if (v === 'X') set(x + c, y + r, COLORS[k % COLORS.length], 'framed'); }));
-      x += 6; k++;
-    }
-    y += 9;
-  }
+  const ox = Math.floor((cols - MASK[0].length) / 2), oy = Math.floor((rows - MASK.length) / 2);
+  MASK.forEach((line, y) => [...line].forEach((v, x) => {
+    const cx = x + ox, cy = y + oy;
+    if (v !== 'X' || cx < 0 || cy < 0 || cx >= cols || cy >= rows) return;
+    const f = Math.min(1, Math.max(0, (y - 7) / 30));
+    out[cy * cols + cx] = { c: TOP.map((t, i) => Math.round(t + (BOT[i] - t) * f)), kind: 'solid' };
+  }));
   return out;
 }

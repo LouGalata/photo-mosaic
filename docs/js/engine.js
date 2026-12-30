@@ -1,5 +1,5 @@
 // Mosaic engine (browser port of mosaic/engine.py).
-import { designFixed } from './fixed.js?v=8';
+import { designFixed } from './fixed.js?v=9';
 const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export function mulberry32(a) {
@@ -201,6 +201,12 @@ export class MosaicEngine {
           const fw = Math.max(3, n * 0.1), e = Math.min(px, py, n - 1 - px, n - 1 - py);
           if (e < fw) { const c = e < fw * 0.4 ? 0.55 : 1; out[i] = 26 * c + 8; out[i + 1] = 24 * c + 8; out[i + 2] = 48 * c + 8; out[i + 3] = 255; continue; }
           k = 1.12 - 0.3 * ((px + py) / (2 * n));
+        }
+        if (fx.kind === 'solid') {
+          const ed = Math.max(1, Math.round(n * 0.07));
+          if (px >= n - ed || py >= n - ed) k = 0.88;
+          out[i] = r * k; out[i + 1] = g * k; out[i + 2] = b * k; out[i + 3] = 255;
+          continue;
         }
         if (fx.kind === 'leaf') k = 0.85 + 0.3 * Math.abs(Math.sin((px + py) * 0.35 + (px - py) * 0.05));
         if (px < bev || py < bev) k *= 1.18; else if (px >= n - bev || py >= n - bev) k *= 0.75;

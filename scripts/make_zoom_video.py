@@ -17,14 +17,15 @@ from PIL import Image
 ap = argparse.ArgumentParser()
 ap.add_argument("image")
 ap.add_argument("--out", default="mosaic-tour.mp4")
-ap.add_argument("--seconds", type=float, default=90)
+ap.add_argument("--seconds", type=float, default=0, help="total length; 0 = as long as the path needs")
+ap.add_argument("--path", choices=["tour", "row"], default="tour", help="tour = serpentine over the whole picture; row = one short pass along the NEW YEAR line")
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--size", default="1920x1080")
 ap.add_argument("--cols", type=int, default=60, help="tiles across the mosaic")
-ap.add_argument("--depth", type=float, default=3, help="tiles visible across during the glide")
+ap.add_argument("--depth", type=float, default=4, help="tiles visible across during the glide")
 ap.add_argument("--rise", type=float, default=6, help="tiles visible across at the first lift of the pull-out")
-ap.add_argument("--speed", type=float, default=0.5, help="glide speed in tiles per second")
-ap.add_argument("--hold", type=float, default=4, help="seconds on the whole picture at start and end")
+ap.add_argument("--speed", type=float, default=0, help="glide speed in tiles per second (0 = 0.35 for tour, 0.5 for row)")
+ap.add_argument("--hold", type=float, default=1.5, help="seconds on the whole picture at start and end")
 ap.add_argument("--dive", type=float, default=12, help="seconds for the dive")
 ap.add_argument("--pullout", type=float, default=30, help="seconds for the rise and return")
 ap.add_argument("--ramp", type=float, default=4, help="seconds to ease the glide speed in")
@@ -47,14 +48,45 @@ tile = IW / a.cols
 ss = lambda x: (lambda u: u * u * u * (u * (u * 6 - 15) + 10))(min(max(x, 0.0), 1.0))   # smootherstep
 Ld, L6 = math.log(vw1 / (a.depth * tile)), math.log(vw1 / (a.rise * tile))
 
+rows = IH / tile
+a.speed = a.speed or (0.35 if a.path == "tour" else 0.5)
+
+if a.path == "tour":
+    # serpentine over the whole picture (tile units), then a tail that leads back to the centre
+    c, r = a.cols, rows
+    ypass = [r * f for f in (0.18, 0.38, 0.58, 0.78)]
+    xl, xr, wob = c * 0.10, c * 0.90, 1.3
+    pts = []
+    for k, y in enumerate(ypass):
+        xsl = np.linspace(xl, xr, 6) if k % 2 == 0 else np.linspace(xr, xl, 6)
+        pts += [(x, y + (wob if i % 2 else -wob) * (1 if k % 2 == 0 else -1)) for i, x in enumerate(xsl)]
+        if k < len(ypass) - 1:
+            tx = xr + 3 if k % 2 == 0 else xl - 3
+            pts.append((min(max(tx, 3), c - 3), (y + ypass[k + 1]) / 2))
+    main_end = len(pts) - 1
+    pts += [(c * 0.62, r * 0.66), (c / 2, r / 2)]
+    P = np.array([pts[0]] + pts + [pts[-1]], float)
+    segs, N = [], 600
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        t = np.linspace(0, 1, N, endpoint=False)[:, None]
+        segs.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    curve = np.vstack(segs + [P[-2][None]])
+    arc = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(curve, axis=0).T))])
+    glide_len = arc[main_end * N]
+    def path(s): return np.interp(s, arc, curve[:, 0]), np.interp(s, arc, curve[:, 1])
+else:
+    xs = np.linspace(0, 200, 40001)
+    ys = a.wave * np.sin(2 * np.pi * xs / a.wavelength)
+    arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(ys)))])
+    glide_len = a.speed * (40 - a.ramp / 2)
+    x0 = a.cols / 2 - (glide_len + a.speed * a.pullout / 2) / 2
+    def path(s): return x0 + np.interp(s, arc, xs), a.row * rows + np.interp(s, arc, ys)
+
+glide_time = glide_len / a.speed + a.ramp / 2
+if not a.seconds: a.seconds = a.hold * 2 + a.dive + glide_time + a.pullout
 t_dive0 = a.hold; t_g0 = t_dive0 + a.dive; t_g1 = a.seconds - a.hold - a.pullout; t_end = a.seconds - a.hold
 assert t_g1 - t_g0 > a.ramp * 2, "not enough time for the glide: lower --pullout/--dive or raise --seconds"
-
-# path in tile units: x runs along the row, y wobbles; arclength table so the speed is exact
-xs = np.linspace(0, 200, 40001)
-ys = a.wave * np.sin(2 * np.pi * xs / a.wavelength)
-arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(ys)))])
-def path(s): return np.interp(s, arc, xs), np.interp(s, arc, ys)
 
 n = round(a.seconds * a.fps)
 T = np.arange(n) / a.fps
@@ -64,15 +96,14 @@ for i, t in enumerate(T):
     if t <= t_g1: v[i] = a.speed * min(ss((t - t_g0) / a.ramp), 1)
     elif t < t_end: v[i] = a.speed * (1 - ss((t - t_g1) / a.pullout))      # drift fades while pulling out
 S = np.cumsum(v) / a.fps
-x0 = a.cols / 2 - np.interp(S[-1], arc, xs) / 2      # centre the whole path on the picture
-rows = IH / tile
+
 
 def hermite(u, p0, p1, m0, m1):
     return (2*u**3 - 3*u**2 + 1) * p0 + (u**3 - 2*u**2 + u) * m0 + (-2*u**3 + 3*u**2) * p1 + (u**3 - u**2) * m1
 
 def log_zoom(t):
     if t < t_dive0: return 0.0
-    if t < t_g0: return Ld * ss((t - t_dive0) / a.dive)
+    if t < t_g0: u = min(max((t - t_dive0) / a.dive, 0), 1); return Ld * u * u * (3 - 2 * u)   # smoothstep: starts moving right away
     if t < t_g1: return Ld
     if t < t_end:
         u = (t - t_g1) / a.pullout; k = 0.25                      # first quarter: the lift; the rest: the slow return
@@ -82,7 +113,7 @@ def log_zoom(t):
     return 0.0
 
 def focus(i, t):
-    px, py = path(S[i]); px += x0; py += a.row * rows - 0.0
+    px, py = path(S[i])
     if t < t_g0:  w = ss((t - t_dive0) / a.dive)            # glide towards the path's start while diving
     elif t < t_g1: w = 1.0
     elif t < t_end: w = 1 - ss((t - t_g1) / a.pullout)       # and back to the centre while rising
@@ -90,7 +121,7 @@ def focus(i, t):
     return (0.5 * a.cols * (1 - w) + px * w) * tile, (0.5 * rows * (1 - w) + py * w) * tile
 
 lo, hi = (0, n) if not a.clip else (int(float(a.clip.split(",")[0]) * a.fps), min(n, int(float(a.clip.split(",")[1]) * a.fps)))
-print(f"glide at {a.depth} tiles across, {a.speed} tiles/s, path ~{S[-1]:.0f} tiles | glide {t_g0:.0f}-{t_g1:.0f}s, pull-out {t_g1:.0f}-{t_end:.0f}s | frames {lo}-{hi}")
+print(f"{a.path} path, {a.depth} tiles across, {a.speed} tiles/s, total {a.seconds:.0f} s, path ~{S[-1]:.0f} tiles | glide {t_g0:.0f}-{t_g1:.0f}s, pull-out {t_g1:.0f}-{t_end:.0f}s | frames {lo}-{hi}")
 
 ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OW}x{OH}", "-r", str(a.fps),
                        "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out],

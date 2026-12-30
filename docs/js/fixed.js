@@ -1,5 +1,5 @@
 // Fixed (non-photo) tiles: "HAPPY NEW YEAR 2027" in pale-orange solid tiles (mask from lettering.js).
-import { MASK } from './lettering.js?v=9';
+import { MASK } from './lettering.js?v=10';
 
 const TOP = [255, 216, 176], BOT = [240, 162, 104];
 

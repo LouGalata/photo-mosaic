@@ -59,7 +59,7 @@
   <div id="stage">
     <canvas id="cv"></canvas>
     <canvas id="original"></canvas>
-    <img id="frame" src="frame/gold.png?v=9" alt="">
+    <img id="frame" src="frame/gold.png?v=10" alt="">
   </div>
 </div>
 
@@ -76,6 +76,8 @@
   <label class="btn">Use my own target picture<input type="file" id="target" accept="image/*"></label>
   <label class="ctl">Detail per photo <select id="res"><option value="64">64 px (phones)</option><option value="96">96 px</option><option value="128">128 px (default)</option><option value="160">160 px</option><option value="192">192 px (needs a strong computer)</option></select></label>
   <label class="ctl">Tiles across <b id="v-cols">60</b><input type="range" id="cols" min="30" max="70" value="60"></label>
+  <label class="ctl">Lettering <select id="lettering"><option value="photos">Made of photos</option><option value="solid">Solid tiles</option></select></label>
+  <label class="ctl">Letter colour strength <b><span id="v-lt">80</span>%</b><input type="range" id="letterTint" min="30" max="100" value="80"></label>
   <label class="ctl">Photo visibility <b><span id="v-vis">60</span>%</b><input type="range" id="vis" min="0" max="100" value="60"></label>
   <button id="orig">Hold to compare with original</button>
   <button id="fit">Fit to screen</button>
@@ -93,6 +95,6 @@
 </div>
 <div id="hint">scroll to zoom · drag to pan · drop photos anywhere</div>
 <div id="loading"><span id="loading-text">Loading…</span></div>
-<script type="module" src="js/app.js?v=9"></script>
+<script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

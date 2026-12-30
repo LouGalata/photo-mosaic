@@ -1,5 +1,5 @@
-import { MosaicEngine } from './engine.js?v=9';
-import { MockDrive, GoogleDrive } from './drive.js?v=9';
+import { MosaicEngine } from './engine.js?v=10';
+import { MockDrive, GoogleDrive } from './drive.js?v=10';
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -69,7 +69,7 @@ function resizeCanvas() {
   if (engine.targetImg) {
     const og = o.getContext('2d'), n = engine.tilePx;
     og.drawImage(engine.targetImg, 0, 0, o.width, o.height);
-    engine.fixed.forEach((f, ci) => { if (f) { og.fillStyle = `rgb(${f.c})`; og.fillRect((ci % engine.cols) * n, Math.floor(ci / engine.cols) * n, n, n); } });
+    engine.letters.forEach((f, ci) => { if (f) { og.fillStyle = `rgb(${f.c})`; og.fillRect((ci % engine.cols) * n, Math.floor(ci / engine.cols) * n, n, n); } });
   }
 }
 
@@ -213,6 +213,17 @@ $('vis').oninput = () => {
   applyLook(); clearTimeout(lookTimer);
   lookTimer = setTimeout(() => engine.built && engine.renderAll(ctx), 60);
 };
+$('lettering').onchange = async () => {
+  engine.letterMode = $('lettering').value;
+  progress('Rebuilding…'); await tick();
+  engine.setTarget(engine.targetImg); resizeCanvas();
+  engine.tiles.length && engine.build();
+  engine.renderAll(ctx); setStats(); progress(null);
+};
+$('letterTint').oninput = () => {
+  engine.letterTint = $('letterTint').value / 100; $('v-lt').textContent = $('letterTint').value;
+  clearTimeout(lookTimer); lookTimer = setTimeout(() => engine.built && engine.renderAll(ctx), 60);
+};
 $('cols').oninput = () => { $('v-cols').textContent = $('cols').value; };
 $('cols').onchange = async () => {
   progress('Rebuilding…'); await tick();
@@ -225,7 +236,7 @@ $('cols').onchange = async () => {
 // ---------------------------------------------------------------- start
 (async function start() {
   progress('Loading the Christmas picture…');
-  const img = new Image(); img.src = 'target/happy-2027.png?v=9'; await img.decode();
+  const img = new Image(); img.src = 'target/happy-2027.png?v=10'; await img.decode();
   engine.targetImg = img; engine.setTarget(img); resizeCanvas();
   source = new MockDrive(1000, TILE);
   await initialBuild();

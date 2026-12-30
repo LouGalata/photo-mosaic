@@ -1,5 +1,5 @@
 // Mosaic engine (browser port of mosaic/engine.py).
-import { designFixed } from './fixed.js?v=9';
+import { designFixed } from './fixed.js?v=10';
 const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export function mulberry32(a) {
@@ -34,6 +34,8 @@ export class MosaicEngine {
     this.reusePenalty = reusePenalty; this.seed = seed;
     this.tiles = []; this.tileNames = []; this.tileFeat = []; this.tileMean = []; this.usage = [];
     this.built = false;
+    this.letterMode = 'photos';   // 'photos' = lettering made of tinted photos, 'solid' = flat tiles
+    this.letterTint = 0.8;
     this._tc = document.createElement('canvas');
     this._tc.width = this._tc.height = tilePx;
     this._tctx = this._tc.getContext('2d', { willReadFrequently: true });
@@ -57,6 +59,19 @@ export class MosaicEngine {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, tw, th);
     this.targetData = ctx.getImageData(0, 0, tw, th).data;
+    this.letters = designFixed(this.cols, this.rows);
+    this.isLetter = new Uint8Array(this.nCells);
+    if (this.letterMode === 'photos') {           // paint the lettering colours into the target so photos are matched and tinted to them
+      this.letters.forEach((f, ci) => {
+        if (!f) return;
+        this.isLetter[ci] = 1;
+        const x0 = (ci % this.cols) * tp, y0 = Math.floor(ci / this.cols) * tp;
+        for (let y = 0; y < tp; y++) for (let x = 0; x < tp; x++) {
+          const i = ((y0 + y) * tw + x0 + x) * 4;
+          this.targetData[i] = f.c[0]; this.targetData[i + 1] = f.c[1]; this.targetData[i + 2] = f.c[2];
+        }
+      });
+    }
     this.cellFeat = new Float32Array(this.nCells * 12);
     this.cellMean = new Float32Array(this.nCells * 3);
     for (let y = 0; y < this.rows; y++) {
@@ -66,7 +81,7 @@ export class MosaicEngine {
         this.cellFeat.set(f, ci * 12); this.cellMean.set(m, ci * 3);
       }
     }
-    this.fixed = designFixed(this.cols, this.rows);
+    this.fixed = this.letterMode === 'photos' ? new Array(this.nCells).fill(null) : this.letters;
     this.assign = new Int32Array(this.nCells).fill(-1);
     this.built = false;
     this.usage = this.tiles.map(() => 0);
@@ -166,10 +181,11 @@ export class MosaicEngine {
     if (this.fixed[ci]) return this._renderFixed(this.fixed[ci]);
     if (tid < 0) { for (let i = 0; i < out.length; i += 4) { out[i] = out[i + 1] = out[i + 2] = 20; out[i + 3] = 255; } return this._cellImg; }
     const tile = this.tiles[tid], tm = this.tileMean[tid], W = this.targetW, td = this.targetData, tp = this.tp, k = tp / n;
-    const sr = this.tint * (this.cellMean[ci * 3] - tm[0]);
-    const sg = this.tint * (this.cellMean[ci * 3 + 1] - tm[1]);
-    const sb = this.tint * (this.cellMean[ci * 3 + 2] - tm[2]);
-    const a = 1 - this.detail, b = this.detail;
+    const L = this.isLetter[ci], tn = L ? Math.max(this.tint, this.letterTint) : this.tint, dt = L ? Math.max(this.detail, 0.2) : this.detail;
+    const sr = tn * (this.cellMean[ci * 3] - tm[0]);
+    const sg = tn * (this.cellMean[ci * 3 + 1] - tm[1]);
+    const sb = tn * (this.cellMean[ci * 3 + 2] - tm[2]);
+    const a = 1 - dt, b = dt;
     for (let py = 0; py < n; py++) {
       for (let px = 0; px < n; px++) {
         const i = (py * n + px) * 4, j = ((y * tp + ((py * k) | 0)) * W + x * tp + ((px * k) | 0)) * 4;
